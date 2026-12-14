@@ -25,6 +25,7 @@ describe('VehicleModelsService', () => {
   const criteria = {
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     year: 2001,
     engine: '1.0',
   };

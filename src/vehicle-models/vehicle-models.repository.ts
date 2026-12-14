@@ -20,6 +20,7 @@ import { FuelType } from './enums/fuel-type.enum';
 export interface VehicleLookupCriteria {
   brand: string;
   model: string;
+  name?: string;
   year: number;
   engine: string;
   doors?: number;
@@ -95,36 +96,49 @@ export class VehicleModelsRepository {
   async findByLookup(
     criteria: VehicleLookupCriteria,
   ): Promise<VehicleModel | null> {
-    const { brand, model, year, engine, doors, fuelType } = criteria;
-    const doorsWhere = doors !== undefined ? { doors } : {};
+    const { brand, model, name, year, engine, doors, fuelType } = criteria;
     const fuelTypeWhere = fuelType !== undefined ? { fuelType } : {};
+    // An omitted name must match only rows stored without one. TypeORM drops
+    // `undefined` conditions, so it would otherwise match any name.
+    const identityWhere = {
+      brand,
+      model,
+      name: name ?? IsNull(),
+      engine,
+      ...fuelTypeWhere,
+    };
 
-    const openEnded = await this.repository.findOne({
-      where: {
-        brand,
-        model,
-        engine,
-        ...doorsWhere,
-        ...fuelTypeWhere,
-        yearFrom: LessThanOrEqual(year),
-        yearTo: IsNull(),
-      },
-    });
-    if (openEnded) {
-      return openEnded;
+    const [openEnded, bounded] = await Promise.all([
+      this.repository.find({
+        where: {
+          ...identityWhere,
+          yearFrom: LessThanOrEqual(year),
+          yearTo: IsNull(),
+        },
+        order: { id: 'ASC' },
+      }),
+      this.repository.find({
+        where: {
+          ...identityWhere,
+          yearFrom: LessThanOrEqual(year),
+          yearTo: MoreThanOrEqual(year),
+        },
+        order: { id: 'ASC' },
+      }),
+    ]);
+    const matches = [...openEnded, ...bounded];
+
+    if (doors === undefined) {
+      return matches[0] ?? null;
     }
 
-    return this.repository.findOne({
-      where: {
-        brand,
-        model,
-        engine,
-        ...doorsWhere,
-        ...fuelTypeWhere,
-        yearFrom: LessThanOrEqual(year),
-        yearTo: MoreThanOrEqual(year),
-      },
-    });
+    // doors NULL means "unknown": it matches any requested door count, but an
+    // exact match wins. A different known door count is not a match.
+    return (
+      matches.find((candidate) => candidate.doors === doors) ??
+      matches.find((candidate) => candidate.doors === null) ??
+      null
+    );
   }
 
   async findByPathLookup(

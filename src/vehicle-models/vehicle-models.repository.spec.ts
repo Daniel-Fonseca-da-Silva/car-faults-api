@@ -30,6 +30,7 @@ describe('VehicleModelsRepository', () => {
   const criteria = {
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     year: 2001,
     engine: '1.0',
   };
@@ -86,106 +87,144 @@ describe('VehicleModelsRepository', () => {
   });
 
   describe('findByLookup', () => {
+    const baseWhere = {
+      brand: criteria.brand,
+      model: criteria.model,
+      engine: criteria.engine,
+    };
+
     it('returns the open-ended match when found', async () => {
-      const vehicleModel = { id: 'vm-1' } as VehicleModel;
-      repository.findOne.mockResolvedValueOnce(vehicleModel);
+      const vehicleModel = { id: 'vm-1', doors: null } as VehicleModel;
+      repository.find
+        .mockResolvedValueOnce([vehicleModel])
+        .mockResolvedValueOnce([]);
 
       const result = await vehicleModelsRepository.findByLookup(criteria);
 
-      expect(repository.findOne).toHaveBeenCalledTimes(1);
       expect(result).toBe(vehicleModel);
     });
 
     it('falls back to a bounded-range match when no open-ended match exists', async () => {
-      const vehicleModel = { id: 'vm-2' } as VehicleModel;
-      repository.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(vehicleModel);
+      const vehicleModel = { id: 'vm-2', doors: null } as VehicleModel;
+      repository.find
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([vehicleModel]);
 
       const result = await vehicleModelsRepository.findByLookup(criteria);
 
-      expect(repository.findOne).toHaveBeenCalledTimes(2);
       expect(result).toBe(vehicleModel);
     });
 
     it('returns null when neither query matches', async () => {
-      repository.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
+      repository.find.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
       const result = await vehicleModelsRepository.findByLookup(criteria);
 
       expect(result).toBeNull();
     });
 
-    it('filters by doors when present in the criteria', async () => {
-      const vehicleModel = { id: 'vm-3' } as VehicleModel;
-      repository.findOne.mockResolvedValueOnce(vehicleModel);
+    it('matches only rows stored without a name when the name is omitted', async () => {
+      repository.find.mockResolvedValue([]);
 
-      const result = await vehicleModelsRepository.findByLookup({
+      await vehicleModelsRepository.findByLookup({
         ...criteria,
-        doors: 3,
+        name: undefined,
       });
 
-      expect(repository.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ doors: 3 }) as unknown,
-        }),
-      );
-      expect(result).toBe(vehicleModel);
-    });
-
-    it('does not filter by doors when omitted from the criteria', async () => {
-      const vehicleModel = { id: 'vm-4' } as VehicleModel;
-      repository.findOne.mockResolvedValueOnce(vehicleModel);
-
-      await vehicleModelsRepository.findByLookup(criteria);
-
-      expect(repository.findOne).toHaveBeenCalledWith({
+      expect(repository.find).toHaveBeenCalledWith({
         where: {
-          brand: criteria.brand,
-          model: criteria.model,
-          engine: criteria.engine,
+          ...baseWhere,
+          name: IsNull(),
           yearFrom: LessThanOrEqual(criteria.year),
           yearTo: IsNull(),
         },
+        order: { id: 'ASC' },
       });
     });
 
-    it('filters by fuelType when present in the criteria', async () => {
-      const vehicleModel = { id: 'vm-5' } as VehicleModel;
-      repository.findOne.mockResolvedValueOnce(vehicleModel);
+    it('matches brand, model, name and engine in both year ranges', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await vehicleModelsRepository.findByLookup(criteria);
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: {
+          ...baseWhere,
+          name: criteria.name,
+          yearFrom: LessThanOrEqual(criteria.year),
+          yearTo: IsNull(),
+        },
+        order: { id: 'ASC' },
+      });
+      expect(repository.find).toHaveBeenCalledWith({
+        where: {
+          ...baseWhere,
+          name: criteria.name,
+          yearFrom: LessThanOrEqual(criteria.year),
+          yearTo: MoreThanOrEqual(criteria.year),
+        },
+        order: { id: 'ASC' },
+      });
+    });
+
+    it('prefers the exact door count over an unknown (NULL) one', async () => {
+      const unknown = { id: 'vm-3', doors: null } as VehicleModel;
+      const exact = { id: 'vm-4', doors: 5 } as VehicleModel;
+      repository.find
+        .mockResolvedValueOnce([unknown])
+        .mockResolvedValueOnce([exact]);
 
       const result = await vehicleModelsRepository.findByLookup({
+        ...criteria,
+        doors: 5,
+      });
+
+      expect(result).toBe(exact);
+    });
+
+    it('accepts an unknown (NULL) door count when the requested count is not stored', async () => {
+      const unknown = { id: 'vm-5', doors: null } as VehicleModel;
+      repository.find
+        .mockResolvedValueOnce([unknown])
+        .mockResolvedValueOnce([]);
+
+      const result = await vehicleModelsRepository.findByLookup({
+        ...criteria,
+        doors: 5,
+      });
+
+      expect(result).toBe(unknown);
+    });
+
+    it('does not return a different known door count', async () => {
+      const threeDoor = { id: 'vm-6', doors: 3 } as VehicleModel;
+      repository.find
+        .mockResolvedValueOnce([threeDoor])
+        .mockResolvedValueOnce([]);
+
+      const result = await vehicleModelsRepository.findByLookup({
+        ...criteria,
+        doors: 5,
+      });
+
+      expect(result).toBeNull();
+    });
+
+    it('filters by fuelType when present in the criteria', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await vehicleModelsRepository.findByLookup({
         ...criteria,
         fuelType: FuelType.DIESEL,
       });
 
-      expect(repository.findOne).toHaveBeenCalledWith(
+      expect(repository.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             fuelType: FuelType.DIESEL,
           }) as unknown,
         }),
       );
-      expect(result).toBe(vehicleModel);
-    });
-
-    it('does not filter by fuelType when omitted from the criteria', async () => {
-      const vehicleModel = { id: 'vm-6' } as VehicleModel;
-      repository.findOne.mockResolvedValueOnce(vehicleModel);
-
-      await vehicleModelsRepository.findByLookup(criteria);
-
-      expect(repository.findOne).toHaveBeenCalledWith({
-        where: {
-          brand: criteria.brand,
-          model: criteria.model,
-          engine: criteria.engine,
-          yearFrom: LessThanOrEqual(criteria.year),
-          yearTo: IsNull(),
-        },
-      });
     });
   });
 
