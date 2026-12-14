@@ -1,5 +1,6 @@
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -170,6 +171,7 @@ export class UserVehiclesService {
       link = await this.resolveFromLookup({
         brand: data.brand,
         model: data.model,
+        name: data.name,
         year: data.year,
         engine: data.engine,
       });
@@ -251,9 +253,16 @@ export class UserVehiclesService {
         model = data.model ?? model;
         engine = data.engine ?? engine;
         year = data.year ?? year;
+        const name = data.name ?? userVehicle.name;
+        if (!name) {
+          throw new BadRequestException(
+            'name is required to resolve a vehicle without vehicleModelId',
+          );
+        }
         const link = await this.resolveFromLookup({
           brand,
           model,
+          name,
           year,
           engine,
         });
@@ -340,6 +349,7 @@ export class UserVehiclesService {
   private async resolveFromLookup(criteria: {
     brand?: string;
     model?: string;
+    name?: string;
     year: number;
     engine?: string;
   }): Promise<LookupLink> {
@@ -350,6 +360,7 @@ export class UserVehiclesService {
     const match = await this.vehicleModelsService.findByLookup({
       brand,
       model,
+      name: criteria.name as string,
       year: criteria.year,
       engine,
     });

@@ -9,6 +9,7 @@ describe('CreateUserVehicleDto', () => {
       model: 'Polo',
       year: '2001',
       engine: '1.0',
+      name: '6N1',
     });
 
     const errors = await validate(dto);

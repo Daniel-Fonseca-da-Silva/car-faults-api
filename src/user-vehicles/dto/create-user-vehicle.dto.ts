@@ -60,9 +60,15 @@ export class CreateUserVehicleDto {
   @MinLength(1)
   engine?: string;
 
-  @ApiPropertyOptional({ example: 'Meu Polo', maxLength: NAME_MAX_LENGTH })
-  @IsOptional()
+  @ApiPropertyOptional({
+    description:
+      'Car name (e.g. "6N1"). Required when vehicleModelId is not provided.',
+    example: '6N1',
+    maxLength: NAME_MAX_LENGTH,
+  })
+  @ValidateIf((dto: CreateUserVehicleDto) => !dto.vehicleModelId)
   @IsString()
+  @MinLength(1)
   @MaxLength(NAME_MAX_LENGTH)
   name?: string;
 

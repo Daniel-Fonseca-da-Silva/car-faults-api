@@ -44,7 +44,7 @@ describe('UserVehiclesService', () => {
       model: 'Polo',
       year: 2001,
       engine: '1.0',
-      name: null,
+      name: '6N1',
       doors: null,
       createdAt: new Date('2026-01-01'),
       ...overrides,
@@ -400,14 +400,14 @@ describe('UserVehiclesService', () => {
         year: 2001,
         engine: '1.0',
         doors: 3,
-        name: 'Meu Polo',
+        name: '6N1',
       });
 
       expect(userVehiclesRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           vehicleModelId: null,
           doors: 3,
-          name: 'Meu Polo',
+          name: '6N1',
         }),
       );
     });
@@ -531,6 +531,7 @@ describe('UserVehiclesService', () => {
       expect(vehicleModelsService.findByLookup).toHaveBeenCalledWith({
         brand: 'Volkswagen',
         model: 'Polo',
+        name: '6N1',
         year: 2005,
         engine: '1.0',
       });
@@ -625,6 +626,7 @@ describe('UserVehiclesService', () => {
       expect(vehicleModelsService.findByLookup).toHaveBeenCalledWith({
         brand: 'Peugeot',
         model: '206',
+        name: '6N1',
         year: 2001,
         engine: '1.4',
       });
