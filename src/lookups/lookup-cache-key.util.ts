@@ -9,6 +9,7 @@ import { FuelType } from '../vehicle-models/enums/fuel-type.enum';
 export interface LookupCacheKeyCriteria {
   brand: string;
   model: string;
+  name?: string | null;
   year: number;
   engine: string;
   doors?: number;
@@ -22,7 +23,9 @@ export function buildLookupCacheKey(criteria: LookupCacheKeyCriteria): string {
     criteria.fuelType !== undefined ? `:${criteria.fuelType}` : '';
   const languageSuffix =
     criteria.language !== undefined ? `:${criteria.language}` : '';
-  return `${LOOKUP_CACHE_KEY_PREFIX}${criteria.brand}:${criteria.model}:${criteria.year}:${criteria.engine}${doorsSuffix}${fuelTypeSuffix}${languageSuffix}`;
+  // Names are non-empty when present, so an empty segment unambiguously means "no name".
+  const name = criteria.name ?? '';
+  return `${LOOKUP_CACHE_KEY_PREFIX}${criteria.brand}:${criteria.model}:${name}:${criteria.year}:${criteria.engine}${doorsSuffix}${fuelTypeSuffix}${languageSuffix}`;
 }
 
 /**
@@ -69,6 +72,7 @@ export function buildLookupCacheKeysForVehicleModel(
           buildLookupCacheKey({
             brand: vehicleModel.brand,
             model: vehicleModel.model,
+            name: vehicleModel.name,
             year,
             engine: vehicleModel.engine,
             doors,

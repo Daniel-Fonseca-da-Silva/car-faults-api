@@ -8,6 +8,7 @@ describe('LookupQueryDto', () => {
   const validQuery = {
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     year: '2001',
     engine: '1.0',
     fuelType: FuelType.DIESEL,

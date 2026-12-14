@@ -56,8 +56,9 @@ class AiVehicleResultDto {
   @IsString()
   model: string;
 
+  @IsOptional()
   @IsString()
-  name: string;
+  name?: string | null;
 
   @IsInt()
   year: number;

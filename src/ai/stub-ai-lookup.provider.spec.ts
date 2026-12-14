@@ -15,6 +15,7 @@ describe('StubAiLookupProvider', () => {
       const input = {
         brand: 'Volkswagen',
         model: 'Polo',
+        name: 'Polo',
         year: 2001,
         engine: '1.0',
         fuelType: FuelType.DIESEL,
@@ -40,6 +41,7 @@ describe('StubAiLookupProvider', () => {
       const input = {
         brand: 'Volkswagen',
         model: 'Polo',
+        name: 'Polo',
         year: 2001,
         engine: '1.0',
         fuelType: FuelType.DIESEL,
@@ -64,6 +66,7 @@ describe('StubAiLookupProvider', () => {
       const input = {
         brand: 'Renault',
         model: 'Clio',
+        name: 'Clio',
         year: 2005,
         engine: '1.2',
         fuelType: FuelType.GASOLINE,
@@ -79,6 +82,7 @@ describe('StubAiLookupProvider', () => {
       const input = {
         brand: 'Volkswagen',
         model: 'Polo',
+        name: 'Polo',
         year: 2001,
         engine: '1.0',
         fuelType: FuelType.ELECTRIC,

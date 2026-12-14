@@ -51,6 +51,7 @@ const CLOSEST_SOURCE_LANGUAGE: Partial<Record<LookupLocale, LookupLocale>> = {
 interface LookupCriteria {
   brand: string;
   model: string;
+  name?: string;
   year: number;
   engine: string;
   doors?: number;
@@ -107,6 +108,7 @@ export class LookupsService {
       engine: query.engine.trim(),
       fuelType: query.fuelType,
       language: query.language ?? LookupLocale.EnGb,
+      ...(query.name !== undefined ? { name: query.name.trim() } : {}),
       ...(query.doors !== undefined ? { doors: query.doors } : {}),
     };
 
@@ -349,7 +351,7 @@ export class LookupsService {
       {
         brand: criteria.brand,
         model: criteria.model,
-        name: aiResult.vehicle.name ?? null,
+        name: criteria.name ?? null,
         yearFrom: criteria.year,
         yearTo: criteria.year,
         engine: criteria.engine,

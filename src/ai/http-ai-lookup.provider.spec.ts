@@ -12,6 +12,7 @@ describe('HttpAiLookupProvider', () => {
   const input = {
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo',
     year: 2001,
     engine: '1.0',
     fuelType: FuelType.DIESEL,

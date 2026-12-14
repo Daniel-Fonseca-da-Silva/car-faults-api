@@ -7,6 +7,7 @@ export const AI_LOOKUP_PROVIDER = Symbol('AI_LOOKUP_PROVIDER');
 export interface AiLookupInput {
   brand: string;
   model: string;
+  name?: string;
   year: number;
   engine: string;
   doors?: number;
@@ -31,7 +32,7 @@ export interface AiKnownIssueResult {
 export interface AiVehicleResult {
   brand: string;
   model: string;
-  name: string;
+  name?: string | null;
   year: number;
   engine: string;
   doors?: number;

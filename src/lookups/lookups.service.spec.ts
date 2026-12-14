@@ -52,6 +52,7 @@ describe('LookupsService', () => {
   const query: LookupQueryDto = {
     brand: ' Volkswagen ',
     model: ' Polo ',
+    name: ' Polo 6N1 ',
     year: 2001,
     engine: ' 1.0 ',
     fuelType: FuelType.DIESEL,
@@ -59,12 +60,14 @@ describe('LookupsService', () => {
   const normalizedCriteria = {
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     year: 2001,
     engine: '1.0',
     fuelType: FuelType.DIESEL,
     language: LookupLocale.EnGb,
   };
-  const cacheKey = 'vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel:en-GB';
+  const cacheKey =
+    'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel:en-GB';
   const aiVehicleResult = {
     brand: 'Volkswagen',
     model: 'Polo',
@@ -268,7 +271,7 @@ describe('LookupsService', () => {
         {
           brand: 'Volkswagen',
           model: 'Polo',
-          name: 'Volkswagen Polo',
+          name: 'Polo 6N1',
           yearFrom: 2001,
           yearTo: 2001,
           engine: '1.0',
@@ -373,7 +376,7 @@ describe('LookupsService', () => {
       );
 
       const doorsCacheKey =
-        'vehicle:lookup:Volkswagen:Polo:2001:1.0:3:diesel:en-GB';
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:3:diesel:en-GB';
       expect(cache.get).toHaveBeenCalledWith(doorsCacheKey);
       expect(vehicleModelsService.findByLookup).toHaveBeenCalledWith({
         ...normalizedCriteria,
@@ -403,7 +406,7 @@ describe('LookupsService', () => {
       );
 
       expect(cache.get).toHaveBeenCalledWith(
-        'vehicle:lookup:Volkswagen:Polo:2001:1.0:5:diesel:en-GB',
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:5:diesel:en-GB',
       );
     });
 
@@ -472,7 +475,7 @@ describe('LookupsService', () => {
       );
 
       const electricCacheKey =
-        'vehicle:lookup:Volkswagen:Polo:2001:1.0:electric:en-GB';
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:electric:en-GB';
       expect(cache.get).toHaveBeenCalledWith(electricCacheKey);
       expect(vehicleModelsService.findByLookup).toHaveBeenCalledWith({
         ...normalizedCriteria,
@@ -546,7 +549,8 @@ describe('LookupsService', () => {
         webContext,
       );
 
-      const ptCacheKey = 'vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel:pt-PT';
+      const ptCacheKey =
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel:pt-PT';
       expect(cache.get).toHaveBeenCalledWith(ptCacheKey);
       expect(vehicleModelsService.findByLookup).toHaveBeenCalledWith({
         ...normalizedCriteria,

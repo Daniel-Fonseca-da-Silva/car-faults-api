@@ -12,53 +12,58 @@ describe('buildLookupCacheKey', () => {
     const key = buildLookupCacheKey({
       brand: 'Volkswagen',
       model: 'Polo',
+      name: 'Polo 6N1',
       year: 2001,
       engine: '1.0',
     });
 
-    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:2001:1.0');
+    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0');
   });
 
   it('appends the doors suffix when doors is provided', () => {
     const key = buildLookupCacheKey({
       brand: 'Volkswagen',
       model: 'Polo',
+      name: 'Polo 6N1',
       year: 2001,
       engine: '1.0',
       doors: 3,
     });
 
-    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:2001:1.0:3');
+    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:3');
   });
 
   it('appends the fuelType suffix when fuelType is provided', () => {
     const key = buildLookupCacheKey({
       brand: 'Volkswagen',
       model: 'Polo',
+      name: 'Polo 6N1',
       year: 2001,
       engine: '1.0',
       fuelType: FuelType.DIESEL,
     });
 
-    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel');
+    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel');
   });
 
   it('appends the language suffix when language is provided', () => {
     const key = buildLookupCacheKey({
       brand: 'Volkswagen',
       model: 'Polo',
+      name: 'Polo 6N1',
       year: 2001,
       engine: '1.0',
       language: LookupLocale.PtPt,
     });
 
-    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:2001:1.0:pt-PT');
+    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:pt-PT');
   });
 
   it('appends doors, fuelType and language suffixes when all are provided', () => {
     const key = buildLookupCacheKey({
       brand: 'Volkswagen',
       model: 'Polo',
+      name: 'Polo 6N1',
       year: 2001,
       engine: '1.0',
       doors: 3,
@@ -66,7 +71,9 @@ describe('buildLookupCacheKey', () => {
       language: LookupLocale.PtPt,
     });
 
-    expect(key).toBe('vehicle:lookup:Volkswagen:Polo:2001:1.0:3:diesel:pt-PT');
+    expect(key).toBe(
+      'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:3:diesel:pt-PT',
+    );
   });
 });
 
@@ -83,6 +90,7 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
     id: 'vm-1',
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     engine: '1.0',
     doors: null,
     fuelType: FuelType.DIESEL,
@@ -108,7 +116,7 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
 
     expect(keys).toEqual([
       ...byIdKeys,
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel'),
     ]);
   });
 
@@ -123,6 +131,7 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
       buildLookupCacheKey({
         brand: 'Volkswagen',
         model: 'Polo',
+        name: 'Polo 6N1',
         year: 2001,
         engine: '1.0',
         fuelType: FuelType.DIESEL,
@@ -140,8 +149,8 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
 
     expect(keys).toEqual([
       ...byIdKeys,
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel'),
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2002:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2002:1.0:diesel'),
     ]);
   });
 
@@ -156,9 +165,9 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
 
     expect(keys).toEqual([
       ...byIdKeys,
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2025:1.0:diesel'),
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2026:1.0:diesel'),
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2027:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2025:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2026:1.0:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2027:1.0:diesel'),
     ]);
   });
 
@@ -172,8 +181,10 @@ describe('buildLookupCacheKeysForVehicleModel', () => {
 
     expect(keys).toEqual([
       ...byIdKeys,
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel'),
-      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:2001:1.0:3:diesel'),
+      ...lookupKeys('vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel'),
+      ...lookupKeys(
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:3:diesel',
+      ),
     ]);
   });
 

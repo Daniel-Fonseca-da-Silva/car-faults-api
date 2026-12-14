@@ -47,6 +47,7 @@ describe('FixesService', () => {
     id: 'vm-1',
     brand: 'Volkswagen',
     model: 'Polo',
+    name: 'Polo 6N1',
     yearFrom: 2001,
     yearTo: 2001,
     engine: '1.0',
@@ -262,7 +263,7 @@ describe('FixesService', () => {
         source: FixSource.USER,
       });
       expect(cache.del).toHaveBeenCalledWith(
-        'vehicle:lookup:Volkswagen:Polo:2001:1.0:diesel:en-GB',
+        'vehicle:lookup:Volkswagen:Polo:Polo 6N1:2001:1.0:diesel:en-GB',
       );
       expect(cache.del).toHaveBeenCalledWith('vehicle:lookup-by-id:vm-1:en-GB');
       expect(result).toBe(withCounts);

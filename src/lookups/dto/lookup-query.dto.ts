@@ -34,6 +34,16 @@ export class LookupQueryDto {
   @MinLength(1)
   model: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Optional commercial name (e.g. "Polo 6N1"). Many models have none; when omitted, only vehicles stored without a name match.',
+    example: 'Polo 6N1',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  name?: string;
+
   @ApiProperty({ example: 2001 })
   @Type(() => Number)
   @IsInt()
