@@ -360,7 +360,7 @@ export class UserVehiclesService {
     const match = await this.vehicleModelsService.findByLookup({
       brand,
       model,
-      name: criteria.name as string,
+      name: criteria.name,
       year: criteria.year,
       engine,
     });
