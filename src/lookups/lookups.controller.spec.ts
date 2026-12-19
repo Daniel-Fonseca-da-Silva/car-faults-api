@@ -1,5 +1,7 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Request } from 'express';
+import { lastValueFrom, toArray } from 'rxjs';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { User } from '../users/entities/user.entity';
@@ -8,7 +10,7 @@ import { LookupByPathQueryDto } from './dto/lookup-by-path-query.dto';
 import { LookupQueryDto } from './dto/lookup-query.dto';
 import { LookupResponseDto } from './dto/lookup-response.dto';
 import { LookupsController } from './lookups.controller';
-import { LookupsService } from './lookups.service';
+import { LookupRequestContext, LookupsService } from './lookups.service';
 
 describe('LookupsController', () => {
   let lookupsController: LookupsController;
@@ -117,6 +119,68 @@ describe('LookupsController', () => {
         fuelType: FuelType.DIESEL,
         doors: 3,
       });
+    });
+  });
+
+  describe('lookupStream', () => {
+    it('emits each stage as it happens, then done', async () => {
+      lookupsService.lookup.mockImplementation(
+        (_query: LookupQueryDto, context: LookupRequestContext) => {
+          context.onStage?.({ stage: 'cache', step: 1, total: 4 });
+          context.onStage?.({ stage: 'database', step: 2, total: 4 });
+          return Promise.resolve(response);
+        },
+      );
+
+      const events = await lastValueFrom(
+        lookupsController.lookupStream(anonymousReq, query).pipe(toArray()),
+      );
+
+      expect(events.map((event) => event.data)).toEqual([
+        { type: 'stage', stage: 'cache', step: 1, total: 4 },
+        { type: 'stage', stage: 'database', step: 2, total: 4 },
+        { type: 'done' },
+      ]);
+      expect(activityLogService.recordSearch).not.toHaveBeenCalled();
+    });
+
+    it('records the search for an authenticated user once the lookup succeeds', async () => {
+      lookupsService.lookup.mockResolvedValue(response);
+
+      await lastValueFrom(
+        lookupsController.lookupStream(req, query).pipe(toArray()),
+      );
+
+      expect(activityLogService.recordSearch).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ brand: 'Volkswagen', model: 'Polo' }),
+      );
+    });
+
+    it('sends the HTTP status of a failed lookup as an error event', async () => {
+      lookupsService.lookup.mockRejectedValue(
+        new ForbiddenException('Turnstile failed'),
+      );
+
+      const events = await lastValueFrom(
+        lookupsController.lookupStream(anonymousReq, query).pipe(toArray()),
+      );
+
+      expect(events.map((event) => event.data)).toEqual([
+        { type: 'error', status: 403 },
+      ]);
+    });
+
+    it('sends 500 for an unexpected failure', async () => {
+      lookupsService.lookup.mockRejectedValue(new Error('boom'));
+
+      const events = await lastValueFrom(
+        lookupsController.lookupStream(anonymousReq, query).pipe(toArray()),
+      );
+
+      expect(events.map((event) => event.data)).toEqual([
+        { type: 'error', status: 500 },
+      ]);
     });
   });
 

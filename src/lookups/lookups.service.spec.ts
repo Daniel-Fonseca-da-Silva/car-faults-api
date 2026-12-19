@@ -18,7 +18,11 @@ import { VehicleModelsService } from '../vehicle-models/vehicle-models.service';
 import { AiRateLimiterService } from './ai-rate-limiter.service';
 import { LookupByPathQueryDto } from './dto/lookup-by-path-query.dto';
 import { LookupQueryDto } from './dto/lookup-query.dto';
-import { LookupsService, LookupRequestContext } from './lookups.service';
+import {
+  LookupProgress,
+  LookupsService,
+  LookupRequestContext,
+} from './lookups.service';
 
 describe('LookupsService', () => {
   let lookupsService: LookupsService;
@@ -266,6 +270,7 @@ describe('LookupsService', () => {
 
       expect(aiLookupProvider.generateLookup).toHaveBeenCalledWith(
         normalizedCriteria,
+        expect.any(Function),
       );
       expect(vehicleModelsService.create).toHaveBeenCalledWith(
         {
@@ -579,6 +584,7 @@ describe('LookupsService', () => {
 
       expect(aiLookupProvider.generateLookup).toHaveBeenCalledWith(
         expect.objectContaining({ language: LookupLocale.EnGb }),
+        expect.any(Function),
       );
     });
 
@@ -659,7 +665,7 @@ describe('LookupsService', () => {
             ],
           },
         ],
-      });
+      }, expect.any(Function));
       expect(knownIssuesService.saveMany).toHaveBeenCalledWith(
         [
           {
@@ -722,6 +728,7 @@ describe('LookupsService', () => {
           sourceLanguage: LookupLocale.PtPt,
           targetLanguage: LookupLocale.EnGb,
         }),
+        expect.any(Function),
       );
     });
 
@@ -756,6 +763,7 @@ describe('LookupsService', () => {
       expect(vehicleModelsService.create).not.toHaveBeenCalled();
       expect(aiLookupProvider.generateLookup).toHaveBeenCalledWith(
         normalizedCriteria,
+        expect.any(Function),
       );
       expect(knownIssuesService.saveMany).toHaveBeenCalledWith(
         [
@@ -864,6 +872,60 @@ describe('LookupsService', () => {
       expect(turnstileService.assertValid).toHaveBeenCalledWith(
         'turnstile-token',
       );
+    });
+  });
+
+  describe('progress stages', () => {
+    it('reports only the cache stage when the result is cached', async () => {
+      cache.get.mockResolvedValue({ vehicle: { id: 'vm-1' }, knownIssues: [] });
+      const onStage = jest.fn();
+
+      await lookupsService.lookup(query, { ...webContext, onStage });
+
+      expect(
+        onStage.mock.calls.map(([p]: [LookupProgress]) => p.stage),
+      ).toEqual(['cache']);
+      expect(onStage).toHaveBeenCalledWith({
+        stage: 'cache',
+        step: 1,
+        total: 4,
+      });
+    });
+
+    it('reports cache and database when Postgres already has the issues', async () => {
+      vehicleModelsService.findByLookup.mockResolvedValue({ id: 'vm-1' });
+      knownIssuesService.findByVehicleModelIdAndLocale.mockResolvedValue([
+        { id: 'ki-1', locale: LookupLocale.EnGb, fixes: [] },
+      ]);
+      const onStage = jest.fn();
+
+      await lookupsService.lookup(query, { ...webContext, onStage });
+
+      expect(
+        onStage.mock.calls.map(([p]: [LookupProgress]) => p.stage),
+      ).toEqual(['cache', 'database']);
+      expect(aiLookupProvider.generateLookup).not.toHaveBeenCalled();
+    });
+
+    it('reports ai then saving on a full miss, in order, before the result is returned', async () => {
+      vehicleModelsService.findByLookup.mockResolvedValue(null);
+      aiLookupProvider.generateLookup.mockResolvedValue({
+        vehicle: {},
+        knownIssues: [],
+      });
+      vehicleModelsService.create.mockResolvedValue({ id: 'vm-new' });
+      knownIssuesService.saveMany.mockResolvedValue([]);
+      dataSource.transaction.mockImplementation(
+        (fn: (m: EntityManager) => unknown) => fn(manager),
+      );
+      const stages: string[] = [];
+
+      await lookupsService.lookup(query, {
+        ...webContextWithTurnstile,
+        onStage: (progress) => stages.push(progress.stage),
+      });
+
+      expect(stages).toEqual(['cache', 'database', 'ai', 'saving']);
     });
   });
 

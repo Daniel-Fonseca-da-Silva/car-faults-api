@@ -86,6 +86,47 @@ describe('HttpAiLookupProvider', () => {
       });
     });
 
+    it('uses the /stream endpoint when a phase callback is given and reports the phases', async () => {
+      const encoder = new TextEncoder();
+      const sse = [
+        { type: 'phase', phase: 'retrieval' },
+        { type: 'phase', phase: 'provider', attempt: 1, attempts: 1 },
+        { type: 'result', data: aiResult },
+      ]
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+        .join('');
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(sse));
+            controller.close();
+          },
+        }),
+      } as unknown as Response);
+      const onPhase = jest.fn();
+
+      const result = await provider.generateLookup(input, onPhase);
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://ai.example.com/lookup/stream',
+        expect.objectContaining({
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+            Authorization: 'Bearer secret-key',
+          },
+        }),
+      );
+      expect(onPhase.mock.calls).toEqual([
+        [{ phase: 'sending' }],
+        [{ phase: 'retrieval' }],
+        [{ phase: 'provider', attempt: 1, attempts: 1 }],
+      ]);
+      expect(result).toEqual(aiResult);
+    });
+
     it('throws ServiceUnavailableException when fetch rejects', async () => {
       fetchSpy.mockRejectedValue(new Error('network down'));
 
