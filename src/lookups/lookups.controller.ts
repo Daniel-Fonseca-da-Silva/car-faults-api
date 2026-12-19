@@ -2,8 +2,12 @@ import {
   Controller,
   Get,
   Headers,
+  HttpException,
+  Logger,
+  MessageEvent,
   Query,
   Req,
+  Sse,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -16,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
+import { Observable } from 'rxjs';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import {
@@ -38,6 +43,8 @@ const TURNSTILE_TOKEN_HEADER = 'x-turnstile-token';
 @Controller('lookups')
 @Throttle({ [THROTTLER_DEFAULT_NAME]: lookupsThrottlerOptions })
 export class LookupsController {
+  private readonly logger = new Logger(LookupsController.name);
+
   constructor(
     private readonly lookupsService: LookupsService,
     private readonly activityLogService: ActivityLogService,
@@ -89,6 +96,72 @@ export class LookupsController {
     }
 
     return result;
+  }
+
+  /**
+   * Same lookup as GET /lookups, streamed as server-sent events so the caller
+   * can show the stages that really run. Events:
+   * - `stage`: { type, stage, step, total } as the lookup advances
+   * - `done`: { type } once the lookup succeeded and is persisted
+   * - `error`: { type, status } with the HTTP status GET /lookups would return
+   *
+   * Errors are sent as events because the stream is already open (200) by the
+   * time the lookup can fail.
+   */
+  @Sse('stream')
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Look up a vehicle with progress events (server-sent events)',
+    description:
+      'Same rules as GET /lookups (Turnstile, rate limits, AI path). The response is an event stream: `stage` events, then `done` or `error`.',
+  })
+  @ApiHeader({
+    name: TURNSTILE_TOKEN_HEADER,
+    required: false,
+    description:
+      'Cloudflare Turnstile token, required for the AI-generation path (ignored for mobile clients)',
+  })
+  lookupStream(
+    @Req() req: Request,
+    @Query() query: LookupQueryDto,
+    @Headers(TURNSTILE_TOKEN_HEADER) turnstileToken?: string,
+    @Headers(X_CLIENT_HEADER) clientHeader?: string,
+  ): Observable<MessageEvent> {
+    const user = req.user as User | null;
+
+    return new Observable<MessageEvent>((subscriber) => {
+      const run = async (): Promise<void> => {
+        try {
+          await this.lookupsService.lookup(query, {
+            clientType: resolveClientType(clientHeader),
+            clientIp: req.ip,
+            turnstileToken,
+            onStage: (progress) =>
+              subscriber.next({ data: { type: 'stage', ...progress } }),
+          });
+
+          if (user) {
+            void this.activityLogService.recordSearch(
+              user.id,
+              this.buildSearchMetadata(query),
+            );
+          }
+          subscriber.next({ data: { type: 'done' } });
+        } catch (error) {
+          const status =
+            error instanceof HttpException ? error.getStatus() : 500;
+          if (status === 500) {
+            this.logger.error('Streamed lookup failed', error as Error);
+          }
+          subscriber.next({ data: { type: 'error', status } });
+        } finally {
+          subscriber.complete();
+        }
+      };
+
+      void run();
+    });
   }
 
   @Get('by-path')

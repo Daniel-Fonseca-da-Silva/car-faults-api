@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { AI_LOOKUP_PROVIDER } from '../ai/ai-lookup.provider';
 import type {
+  AiLookupPhase,
   AiLookupProvider,
   AiLookupResult,
 } from '../ai/ai-lookup.provider';
@@ -38,6 +39,56 @@ export interface LookupRequestContext {
   clientType: ClientType;
   clientIp?: string;
   turnstileToken?: string;
+  /** Receives real progress as the lookup moves through its stages. */
+  onStage?: (progress: LookupProgress) => void;
+}
+
+export type LookupStage = 'cache' | 'database' | 'ai' | 'translate' | 'saving';
+
+export interface LookupProgress {
+  stage: LookupStage;
+  step: number;
+  total: number;
+  /** Real sub-step inside the stage, e.g. a provider attempt during `ai`. */
+  detail?: AiLookupPhase;
+}
+
+/**
+ * Fixed upper bound of stages on any lookup path (cache, database, AI or
+ * translation, saving). Each stage maps to its position in that sequence, so
+ * a path that stops early (cache or database hit) simply never reaches the
+ * later steps.
+ */
+export const LOOKUP_PROGRESS_TOTAL = 4;
+
+const LOOKUP_STAGE_STEP: Record<LookupStage, number> = {
+  cache: 1,
+  database: 2,
+  ai: 3,
+  translate: 3,
+  saving: 4,
+};
+
+function reportStage(context: LookupRequestContext, stage: LookupStage): void {
+  context.onStage?.({
+    stage,
+    step: LOOKUP_STAGE_STEP[stage],
+    total: LOOKUP_PROGRESS_TOTAL,
+  });
+}
+
+/** Forwards the AI provider's sub-steps as detail of the given stage. */
+function aiPhaseReporter(
+  context: LookupRequestContext,
+  stage: 'ai' | 'translate',
+): (phase: AiLookupPhase) => void {
+  return (phase) =>
+    context.onStage?.({
+      stage,
+      step: LOOKUP_STAGE_STEP[stage],
+      total: LOOKUP_PROGRESS_TOTAL,
+      detail: phase,
+    });
 }
 
 const CLOSEST_SOURCE_LANGUAGE: Partial<Record<LookupLocale, LookupLocale>> = {
@@ -113,6 +164,7 @@ export class LookupsService {
     };
 
     const cacheKey = this.lookupCacheKey(criteria);
+    reportStage(context, 'cache');
     const cached = await this.getCached(cacheKey);
     if (cached) {
       return cached;
@@ -159,6 +211,7 @@ export class LookupsService {
     criteria: LookupCriteria,
     context: LookupRequestContext,
   ): Promise<LookupResponseDto> {
+    reportStage(context, 'database');
     const vehicleModel = await this.vehicleModelsService.findByLookup(criteria);
     if (!vehicleModel) {
       return this.generateForNewVehicle(criteria, context);
@@ -194,8 +247,13 @@ export class LookupsService {
     context: LookupRequestContext,
   ): Promise<LookupResponseDto> {
     await this.assertAiGateAllowed(context);
-    const aiResult = await this.aiLookupProvider.generateLookup(criteria);
+    reportStage(context, 'ai');
+    const aiResult = await this.aiLookupProvider.generateLookup(
+      criteria,
+      aiPhaseReporter(context, 'ai'),
+    );
 
+    reportStage(context, 'saving');
     const persisted = await this.dataSource.transaction((manager) =>
       this.persistAiResult(criteria, aiResult, manager),
     );
@@ -209,8 +267,13 @@ export class LookupsService {
     context: LookupRequestContext,
   ): Promise<LookupResponseDto> {
     await this.assertAiGateAllowed(context);
-    const aiResult = await this.aiLookupProvider.generateLookup(criteria);
+    reportStage(context, 'ai');
+    const aiResult = await this.aiLookupProvider.generateLookup(
+      criteria,
+      aiPhaseReporter(context, 'ai'),
+    );
 
+    reportStage(context, 'saving');
     const knownIssues = await this.dataSource.transaction((manager) =>
       this.persistKnownIssuesAndFixes(
         vehicleModel.id,
@@ -243,9 +306,13 @@ export class LookupsService {
       targetLanguage,
       issuesToTranslate,
     );
-    const translateResult =
-      await this.aiTranslateProvider.translate(translateInput);
+    reportStage(context, 'translate');
+    const translateResult = await this.aiTranslateProvider.translate(
+      translateInput,
+      aiPhaseReporter(context, 'translate'),
+    );
 
+    reportStage(context, 'saving');
     const knownIssues = await this.dataSource.transaction((manager) =>
       this.persistKnownIssuesAndFixes(
         vehicleModel.id,
