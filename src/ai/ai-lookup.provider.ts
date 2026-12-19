@@ -45,6 +45,24 @@ export interface AiLookupResult {
   knownIssues: AiKnownIssueResult[];
 }
 
+/** Real steps the AI provider works through; reported while a lookup runs. */
+export type AiLookupPhase =
+  | { phase: 'sending' }
+  | { phase: 'retrieval' }
+  | { phase: 'retrieved'; chunks: number }
+  | {
+      phase: 'provider';
+      attempt: number;
+      attempts: number;
+      provider?: string;
+    }
+  | { phase: 'validate' }
+  | { phase: 'validated'; issues: number }
+  | { phase: 'translated'; issues: number };
+
 export interface AiLookupProvider {
-  generateLookup(input: AiLookupInput): Promise<AiLookupResult>;
+  generateLookup(
+    input: AiLookupInput,
+    onPhase?: (phase: AiLookupPhase) => void,
+  ): Promise<AiLookupResult>;
 }
