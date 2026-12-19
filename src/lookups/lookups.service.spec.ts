@@ -647,25 +647,28 @@ describe('LookupsService', () => {
 
       expect(aiLookupProvider.generateLookup).not.toHaveBeenCalled();
       expect(vehicleModelsService.create).not.toHaveBeenCalled();
-      expect(aiTranslateProvider.translate).toHaveBeenCalledWith({
-        sourceLanguage: LookupLocale.EnGb,
-        targetLanguage: LookupLocale.PtPt,
-        knownIssues: [
-          {
-            title: 'Gearbox',
-            description: 'Wears out',
-            severity: IssueSeverity.HIGH,
-            typicalKm: 120000,
-            sources: ['https://example.com'],
-            fixes: [
-              {
-                summary: 'Replace synchros',
-                steps: 'Do it',
-              },
-            ],
-          },
-        ],
-      }, expect.any(Function));
+      expect(aiTranslateProvider.translate).toHaveBeenCalledWith(
+        {
+          sourceLanguage: LookupLocale.EnGb,
+          targetLanguage: LookupLocale.PtPt,
+          knownIssues: [
+            {
+              title: 'Gearbox',
+              description: 'Wears out',
+              severity: IssueSeverity.HIGH,
+              typicalKm: 120000,
+              sources: ['https://example.com'],
+              fixes: [
+                {
+                  summary: 'Replace synchros',
+                  steps: 'Do it',
+                },
+              ],
+            },
+          ],
+        },
+        expect.any(Function),
+      );
       expect(knownIssuesService.saveMany).toHaveBeenCalledWith(
         [
           {
