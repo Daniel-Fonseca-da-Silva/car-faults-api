@@ -1,5 +1,11 @@
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { buildLookupCacheKeysForVehicleModel } from '../lookups/lookup-cache-key.util';
 import { errorMessage } from '../redis/redis-error.util';
@@ -72,6 +78,55 @@ export class VehicleModelsService {
     const saved = await this.vehicleModelsRepository.save(vehicleModel);
     await this.evictLookupCache(saved);
     return saved;
+  }
+
+  /**
+   * Ids of every vehicle model with exactly this name, or exactly this brand
+   * and model. Blank values are rejected, and a null name never matches
+   * because SQL equality never holds for NULL.
+   */
+  async findIdsByMatch(
+    criteria:
+      | { by: 'name'; name: string }
+      | { by: 'model'; brand: string; model: string },
+  ): Promise<string[]> {
+    if (criteria.by === 'name') {
+      const name = criteria.name?.trim();
+      if (!name) {
+        throw new BadRequestException('name is required to match by name');
+      }
+      return this.vehicleModelsRepository.findIdsByGroup({ name });
+    }
+
+    const brand = criteria.brand?.trim();
+    const model = criteria.model?.trim();
+    if (!brand || !model) {
+      throw new BadRequestException(
+        'brand and model are required to match by model',
+      );
+    }
+    return this.vehicleModelsRepository.findIdsByGroup({ brand, model });
+  }
+
+  /**
+   * Sets the same image on every given model. Fails without writing anything
+   * when an id does not exist, so the admin never acts on a stale selection.
+   */
+  async bulkSetImage(ids: string[], imageUrl: string | null): Promise<number> {
+    const uniqueIds = [...new Set(ids)];
+    const models = await this.vehicleModelsRepository.findByIds(uniqueIds);
+    if (models.length !== uniqueIds.length) {
+      throw new NotFoundException('One or more vehicle models not found');
+    }
+
+    for (const vehicleModel of models) {
+      vehicleModel.imageUrl = imageUrl;
+      await this.vehicleModelsRepository.save(vehicleModel);
+    }
+    await Promise.all(
+      models.map((vehicleModel) => this.evictLookupCache(vehicleModel)),
+    );
+    return models.length;
   }
 
   async softDelete(id: string): Promise<void> {
