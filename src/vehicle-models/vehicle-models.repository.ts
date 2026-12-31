@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   EntityManager,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -36,12 +37,19 @@ export interface VehiclePathLookupCriteria {
   doors?: number;
 }
 
+export type VehicleModelSortOrder = 'newest' | 'oldest';
+
 export interface VehicleModelPaginationCriteria {
   limit: number;
   cursor?: string;
   brand?: string;
   model?: string;
+  name?: string;
+  engine?: string;
+  doors?: number;
+  fuelType?: FuelType;
   hasImage?: boolean;
+  sort?: VehicleModelSortOrder;
 }
 
 export interface VehicleCatalogPaginationCriteria {
@@ -61,6 +69,20 @@ interface CatalogCursor {
   yearFrom: number;
   id: string;
 }
+
+const ADMIN_NEWEST_KEYSET_COLUMNS: KeysetColumn[] = [
+  { expr: 'vehicle_model.year_from', direction: 'DESC', param: 'yearFrom' },
+  { expr: 'vehicle_model.brand', direction: 'ASC', param: 'brand' },
+  { expr: 'vehicle_model.model', direction: 'ASC', param: 'model' },
+  { expr: 'vehicle_model.id', direction: 'ASC', param: 'id' },
+];
+
+const ADMIN_OLDEST_KEYSET_COLUMNS: KeysetColumn[] = [
+  { expr: 'vehicle_model.year_from', direction: 'ASC', param: 'yearFrom' },
+  { expr: 'vehicle_model.brand', direction: 'ASC', param: 'brand' },
+  { expr: 'vehicle_model.model', direction: 'ASC', param: 'model' },
+  { expr: 'vehicle_model.id', direction: 'ASC', param: 'id' },
+];
 
 const CATALOG_KEYSET_COLUMNS: KeysetColumn[] = [
   { expr: 'vehicle_model.brand', direction: 'ASC', param: 'brand' },
@@ -87,6 +109,21 @@ export class VehicleModelsRepository {
 
   findById(id: string): Promise<VehicleModel | null> {
     return this.repository.findOne({ where: { id } });
+  }
+
+  findByIds(ids: string[]): Promise<VehicleModel[]> {
+    return this.repository.find({ where: { id: In(ids) } });
+  }
+
+  // Exact equality only: the group must not include partial matches.
+  async findIdsByGroup(
+    criteria: { name: string } | { brand: string; model: string },
+  ): Promise<string[]> {
+    const rows = await this.repository.find({
+      where: criteria,
+      order: { id: 'ASC' },
+    });
+    return rows.map((row) => row.id);
   }
 
   countAll(): Promise<number> {
@@ -207,20 +244,55 @@ export class VehicleModelsRepository {
   async findPaginated(
     criteria: VehicleModelPaginationCriteria,
   ): Promise<VehicleModelsCursorPage> {
-    const { limit, cursor, brand, model, hasImage } = criteria;
+    const {
+      limit,
+      cursor,
+      brand,
+      model,
+      name,
+      engine,
+      doors,
+      fuelType,
+      hasImage,
+      sort,
+    } = criteria;
+    const keysetColumns =
+      sort === 'newest'
+        ? ADMIN_NEWEST_KEYSET_COLUMNS
+        : sort === 'oldest'
+          ? ADMIN_OLDEST_KEYSET_COLUMNS
+          : CATALOG_KEYSET_COLUMNS;
+
     const qb = this.repository
       .createQueryBuilder('vehicle_model')
-      .orderBy('vehicle_model.brand', 'ASC')
-      .addOrderBy('vehicle_model.model', 'ASC')
-      .addOrderBy('vehicle_model.year_from', 'ASC')
-      .addOrderBy('vehicle_model.id', 'ASC')
       .take(limit + 1);
+    keysetColumns.forEach((column, index) => {
+      if (index === 0) {
+        qb.orderBy(column.expr, column.direction);
+      } else {
+        qb.addOrderBy(column.expr, column.direction);
+      }
+    });
 
     if (brand) {
       qb.andWhere('vehicle_model.brand ILIKE :brand', { brand: `%${brand}%` });
     }
     if (model) {
       qb.andWhere('vehicle_model.model ILIKE :model', { model: `%${model}%` });
+    }
+    if (name) {
+      qb.andWhere('vehicle_model.name ILIKE :name', { name: `%${name}%` });
+    }
+    if (engine) {
+      qb.andWhere('vehicle_model.engine ILIKE :engine', {
+        engine: `%${engine}%`,
+      });
+    }
+    if (doors !== undefined) {
+      qb.andWhere('vehicle_model.doors = :doors', { doors });
+    }
+    if (fuelType !== undefined) {
+      qb.andWhere('vehicle_model.fuel_type = :fuelType', { fuelType });
     }
     if (hasImage === true) {
       qb.andWhere(
@@ -233,7 +305,7 @@ export class VehicleModelsRepository {
     }
     if (cursor) {
       const { sql, params } = buildKeysetWhere(
-        CATALOG_KEYSET_COLUMNS,
+        keysetColumns,
         decodeCursor<CatalogCursor>(cursor),
       );
       qb.andWhere(sql, params);
