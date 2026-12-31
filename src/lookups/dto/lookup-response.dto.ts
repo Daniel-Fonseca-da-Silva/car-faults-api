@@ -66,6 +66,14 @@ export class KnownIssueResponseDto {
   })
   sources: string[] | null;
 
+  @ApiPropertyOptional({
+    example: '2026-01-01T00:00:00.000Z',
+    nullable: true,
+    description:
+      'Set when the AI generated this issue. Null when it came from the catalogue or a user, so clients can label AI content.',
+  })
+  aiGeneratedAt: Date | null;
+
   @ApiProperty({ type: [FixResponseDto] })
   fixes: FixResponseDto[];
 
@@ -76,6 +84,7 @@ export class KnownIssueResponseDto {
     this.severity = knownIssue.severity;
     this.typicalKm = knownIssue.typicalKm;
     this.sources = knownIssue.sources;
+    this.aiGeneratedAt = knownIssue.aiGeneratedAt ?? null;
     this.fixes = (knownIssue.fixes ?? []).map((fix) => new FixResponseDto(fix));
   }
 }
