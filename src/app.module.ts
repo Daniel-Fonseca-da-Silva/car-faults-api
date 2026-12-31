@@ -19,6 +19,7 @@ import { RedisModule } from './redis/redis.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { StorageModule } from './storage/storage.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { UserVehiclesModule } from './user-vehicles/user-vehicles.module';
 import { UsersModule } from './users/users.module';
 import { VehicleModelsModule } from './vehicle-models/vehicle-models.module';
@@ -42,6 +43,7 @@ import { VehicleModelsModule } from './vehicle-models/vehicle-models.module';
     FixesModule,
     LookupsModule,
     UserVehiclesModule,
+    MaintenanceModule,
     ReviewsModule,
     StorageModule,
     CommentsModule,
