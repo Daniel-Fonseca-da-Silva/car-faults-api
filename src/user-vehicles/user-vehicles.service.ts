@@ -143,6 +143,23 @@ export class UserVehiclesService {
     return this.getOwned(id, userId);
   }
 
+  async updateMileage(
+    id: string,
+    userId: string,
+    currentKm: number,
+    readingDate: string,
+    purchaseDate?: string,
+  ): Promise<UserVehicle> {
+    const userVehicle = await this.getOwned(id, userId);
+    userVehicle.currentKm = currentKm;
+    userVehicle.kmUpdatedAt = readingDate;
+    // Omitted means "keep the stored date"; the mileage form always sends it.
+    if (purchaseDate !== undefined) {
+      userVehicle.purchaseDate = purchaseDate;
+    }
+    return this.userVehiclesRepository.save(userVehicle);
+  }
+
   findKnownIssues(
     userVehicle: UserVehicle,
     locale: LookupLocale = LookupLocale.EnGb,
