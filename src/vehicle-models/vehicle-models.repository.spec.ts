@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { VehicleModel } from './entities/vehicle-model.entity';
 import { FuelType } from './enums/fuel-type.enum';
@@ -405,6 +405,127 @@ describe('VehicleModelsRepository', () => {
 
       expect(result.items).toHaveLength(1);
       expect(result.nextCursor).not.toBeNull();
+    });
+  });
+
+  describe('findPaginated filters and sort', () => {
+    it.each([
+      ['newest', 'DESC'],
+      ['oldest', 'ASC'],
+    ] as const)(
+      'sorts by model year first for sort=%s and keeps the keyset cursor',
+      async (sort, direction) => {
+        queryBuilder.getMany.mockResolvedValue([]);
+        const cursor = Buffer.from(
+          JSON.stringify({
+            brand: 'Volkswagen',
+            model: 'Polo',
+            yearFrom: 2001,
+            id: 'vm-0',
+          }),
+          'utf8',
+        ).toString('base64url');
+
+        await vehicleModelsRepository.findPaginated({
+          limit: 10,
+          sort,
+          cursor,
+        });
+
+        expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+          'vehicle_model.year_from',
+          direction,
+        );
+        expect(queryBuilder.addOrderBy).toHaveBeenCalledWith(
+          'vehicle_model.brand',
+          'ASC',
+        );
+        expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+          expect.stringContaining('vehicle_model.year_from'),
+          expect.objectContaining({ yearFrom_cmp0: 2001 }),
+        );
+      },
+    );
+
+    it('filters by name and engine with partial matches', async () => {
+      queryBuilder.getMany.mockResolvedValue([]);
+
+      await vehicleModelsRepository.findPaginated({
+        limit: 10,
+        name: 'Polo 6N1',
+        engine: '1.0',
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'vehicle_model.name ILIKE :name',
+        { name: '%Polo 6N1%' },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'vehicle_model.engine ILIKE :engine',
+        { engine: '%1.0%' },
+      );
+    });
+
+    it('filters by exact door count and fuel type', async () => {
+      queryBuilder.getMany.mockResolvedValue([]);
+
+      await vehicleModelsRepository.findPaginated({
+        limit: 10,
+        doors: 5,
+        fuelType: FuelType.DIESEL,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'vehicle_model.doors = :doors',
+        { doors: 5 },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'vehicle_model.fuel_type = :fuelType',
+        { fuelType: FuelType.DIESEL },
+      );
+    });
+  });
+
+  describe('findIdsByGroup', () => {
+    it('queries by exact name', async () => {
+      repository.find.mockResolvedValue([{ id: 'vm-1' }, { id: 'vm-2' }]);
+
+      const ids = await vehicleModelsRepository.findIdsByGroup({
+        name: 'Polo 6N1',
+      });
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { name: 'Polo 6N1' },
+        order: { id: 'ASC' },
+      });
+      expect(ids).toEqual(['vm-1', 'vm-2']);
+    });
+
+    it('queries by exact brand and model', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await vehicleModelsRepository.findIdsByGroup({
+        brand: 'Volkswagen',
+        model: 'Polo',
+      });
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { brand: 'Volkswagen', model: 'Polo' },
+        order: { id: 'ASC' },
+      });
+    });
+  });
+
+  describe('findByIds', () => {
+    it('loads models whose id is in the list', async () => {
+      repository.find.mockResolvedValue([{ id: 'vm-1' }]);
+
+      const models = await vehicleModelsRepository.findByIds(['vm-1']);
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { id: In(['vm-1']) },
+      });
+      expect(models).toEqual([{ id: 'vm-1' }]);
     });
   });
 

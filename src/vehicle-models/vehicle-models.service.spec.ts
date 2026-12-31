@@ -1,5 +1,5 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EntityManager } from 'typeorm';
 import { VehicleModel } from './entities/vehicle-model.entity';
@@ -19,6 +19,8 @@ describe('VehicleModelsService', () => {
     findCatalogPaginated: jest.Mock;
     softDelete: jest.Mock;
     countAll: jest.Mock;
+    findByIds: jest.Mock;
+    findIdsByGroup: jest.Mock;
   };
   let cache: { del: jest.Mock };
 
@@ -56,6 +58,8 @@ describe('VehicleModelsService', () => {
       findCatalogPaginated: jest.fn(),
       softDelete: jest.fn(),
       countAll: jest.fn(),
+      findByIds: jest.fn(),
+      findIdsByGroup: jest.fn(),
     };
     cache = { del: jest.fn().mockResolvedValue(undefined) };
 
@@ -201,6 +205,112 @@ describe('VehicleModelsService', () => {
         limit: 20,
       });
       expect(result).toEqual({ items, nextCursor: null });
+    });
+  });
+
+  describe('findIdsByMatch', () => {
+    it('matches by exact name', async () => {
+      vehicleModelsRepository.findIdsByGroup.mockResolvedValue([
+        'vm-1',
+        'vm-2',
+      ]);
+
+      const ids = await vehicleModelsService.findIdsByMatch({
+        by: 'name',
+        name: ' Polo 6N1 ',
+      });
+
+      expect(vehicleModelsRepository.findIdsByGroup).toHaveBeenCalledWith({
+        name: 'Polo 6N1',
+      });
+      expect(ids).toEqual(['vm-1', 'vm-2']);
+    });
+
+    it('rejects a blank name without querying', async () => {
+      await expect(
+        vehicleModelsService.findIdsByMatch({ by: 'name', name: '   ' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(vehicleModelsRepository.findIdsByGroup).not.toHaveBeenCalled();
+    });
+
+    it('matches by exact brand and model', async () => {
+      vehicleModelsRepository.findIdsByGroup.mockResolvedValue(['vm-1']);
+
+      await vehicleModelsService.findIdsByMatch({
+        by: 'model',
+        brand: 'Volkswagen',
+        model: 'Polo',
+      });
+
+      expect(vehicleModelsRepository.findIdsByGroup).toHaveBeenCalledWith({
+        brand: 'Volkswagen',
+        model: 'Polo',
+      });
+    });
+
+    it('rejects a model match when brand or model is missing', async () => {
+      await expect(
+        vehicleModelsService.findIdsByMatch({
+          by: 'model',
+          brand: 'Volkswagen',
+          model: '',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(vehicleModelsRepository.findIdsByGroup).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('bulkSetImage', () => {
+    it('sets the image on every model and evicts each lookup cache', async () => {
+      const first = buildVehicleModel({ id: 'vm-1' });
+      const second = buildVehicleModel({ id: 'vm-2' });
+      vehicleModelsRepository.findByIds.mockResolvedValue([first, second]);
+      vehicleModelsRepository.save.mockImplementation((m: unknown) =>
+        Promise.resolve(m),
+      );
+
+      const updated = await vehicleModelsService.bulkSetImage(
+        ['vm-1', 'vm-2'],
+        'https://cdn.example.com/vehicle-images/polo.jpg',
+      );
+
+      expect(updated).toBe(2);
+      expect(first.imageUrl).toBe(
+        'https://cdn.example.com/vehicle-images/polo.jpg',
+      );
+      expect(second.imageUrl).toBe(
+        'https://cdn.example.com/vehicle-images/polo.jpg',
+      );
+      expect(vehicleModelsRepository.save).toHaveBeenCalledTimes(2);
+      expect(cache.del).toHaveBeenCalled();
+    });
+
+    it('deduplicates ids before querying', async () => {
+      vehicleModelsRepository.findByIds.mockResolvedValue([
+        buildVehicleModel({ id: 'vm-1' }),
+      ]);
+      vehicleModelsRepository.save.mockImplementation((m: unknown) =>
+        Promise.resolve(m),
+      );
+
+      const updated = await vehicleModelsService.bulkSetImage(
+        ['vm-1', 'vm-1'],
+        null,
+      );
+
+      expect(vehicleModelsRepository.findByIds).toHaveBeenCalledWith(['vm-1']);
+      expect(updated).toBe(1);
+    });
+
+    it('writes nothing when one of the ids does not exist', async () => {
+      vehicleModelsRepository.findByIds.mockResolvedValue([
+        buildVehicleModel({ id: 'vm-1' }),
+      ]);
+
+      await expect(
+        vehicleModelsService.bulkSetImage(['vm-1', 'vm-missing'], null),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(vehicleModelsRepository.save).not.toHaveBeenCalled();
     });
   });
 

@@ -1,9 +1,11 @@
 import { ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  authThrottlerOptions,
   createThrottlerOptions,
   INTERNAL_API_KEY_HEADER,
   isInternalApiKey,
+  lookupsThrottlerOptions,
   THROTTLER_DEFAULT_NAME,
 } from './throttler-options.factory';
 
@@ -92,4 +94,62 @@ describe('isInternalApiKey', () => {
   it('rejects non-string headers', () => {
     expect(isInternalApiKey([INTERNAL_API_KEY], INTERNAL_API_KEY)).toBe(false);
   });
+});
+
+describe('lazy throttler options', () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  it.each([
+    [authThrottlerOptions, 'THROTTLE_AUTH_TTL_MS', 'THROTTLE_AUTH_LIMIT'],
+    [
+      lookupsThrottlerOptions,
+      'THROTTLE_LOOKUPS_TTL_MS',
+      'THROTTLE_LOOKUPS_LIMIT',
+    ],
+  ])(
+    'reads positive integers from env at call time',
+    (options, ttlKey, limitKey) => {
+      process.env[ttlKey] = '30000';
+      process.env[limitKey] = '5';
+
+      expect(options.ttl()).toBe(30000);
+      expect(options.limit()).toBe(5);
+    },
+  );
+
+  it.each([
+    [authThrottlerOptions, 'THROTTLE_AUTH_TTL_MS', 'THROTTLE_AUTH_LIMIT'],
+    [
+      lookupsThrottlerOptions,
+      'THROTTLE_LOOKUPS_TTL_MS',
+      'THROTTLE_LOOKUPS_LIMIT',
+    ],
+  ])(
+    'throws when the env value is missing, zero, negative or not an integer',
+    (options, ttlKey, limitKey) => {
+      delete process.env[ttlKey];
+      expect(() => options.ttl()).toThrow(
+        `${ttlKey} must be a positive integer`,
+      );
+
+      process.env[ttlKey] = '0';
+      expect(() => options.ttl()).toThrow(
+        `${ttlKey} must be a positive integer`,
+      );
+
+      process.env[ttlKey] = '-1';
+      expect(() => options.ttl()).toThrow(
+        `${ttlKey} must be a positive integer`,
+      );
+
+      process.env[limitKey] = '2.5';
+      expect(() => options.limit()).toThrow(
+        `${limitKey} must be a positive integer`,
+      );
+    },
+  );
 });
