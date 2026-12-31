@@ -54,6 +54,18 @@ export class UserVehicle {
   @Column({ type: 'int', nullable: true })
   doors: number | null;
 
+  @Column({ name: 'current_km', type: 'int', nullable: true })
+  currentKm: number | null;
+
+  // `YYYY-MM-DD`: the date the owner reported `currentKm`.
+  @Column({ name: 'km_updated_at', type: 'date', nullable: true })
+  kmUpdatedAt: string | null;
+
+  // `YYYY-MM-DD`: when the owner bought the vehicle. Used as the service date
+  // for time-based rules when a component has no service date of its own.
+  @Column({ name: 'purchase_date', type: 'date', nullable: true })
+  purchaseDate: string | null;
+
   @CreateDateColumn({ name: 'created_at', precision: 3 })
   createdAt: Date;
 

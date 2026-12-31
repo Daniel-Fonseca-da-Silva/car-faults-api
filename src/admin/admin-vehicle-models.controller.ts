@@ -28,8 +28,16 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { resolveLimit } from '../common/pagination/cursor-query.dto';
 import { KnownIssuesService } from '../known-issues/known-issues.service';
 import { VehicleModelsService } from '../vehicle-models/vehicle-models.service';
+import {
+  AdminBulkUpdateVehicleImageDto,
+  AdminBulkUpdateVehicleImageResponseDto,
+} from './dto/bulk-update-vehicle-image.dto';
 import { AdminCreateVehicleModelDto } from './dto/create-vehicle-model.dto';
-import { AdminListVehicleModelsQueryDto } from './dto/list-vehicle-models-query.dto';
+import { AdminVehicleModelMatchQueryDto } from './dto/vehicle-model-match-query.dto';
+import {
+  AdminListVehicleModelsQueryDto,
+  AdminVehicleModelSort,
+} from './dto/list-vehicle-models-query.dto';
 import { AdminUpdateVehicleModelDto } from './dto/update-vehicle-model.dto';
 import { AdminVehicleModelDetailQueryDto } from './dto/vehicle-model-detail-query.dto';
 import { AdminVehicleModelDetailResponseDto } from './dto/vehicle-model-detail-response.dto';
@@ -70,11 +78,42 @@ export class AdminVehicleModelsController {
         cursor: query.cursor,
         brand: query.brand,
         model: query.model,
+        name: query.name,
+        engine: query.engine,
+        doors: query.doors,
+        fuelType: query.fuelType,
         hasImage:
           query.hasImage === undefined ? undefined : query.hasImage === 'true',
+        sort:
+          query.sort === undefined
+            ? undefined
+            : query.sort === AdminVehicleModelSort.OLDEST
+              ? 'oldest'
+              : 'newest',
       },
     );
     return new AdminVehicleModelListResponseDto(items, nextCursor);
+  }
+
+  // Declared before ':id' so GET /match-ids is not read as a model id.
+  @Get('match-ids')
+  @ApiOperation({
+    summary: 'List ids of vehicle models with an exact name or brand and model',
+  })
+  @ApiOkResponse({ type: [String] })
+  @ApiBadRequestResponse({ description: 'Required value missing' })
+  findMatchIds(
+    @Query() query: AdminVehicleModelMatchQueryDto,
+  ): Promise<string[]> {
+    return this.vehicleModelsService.findIdsByMatch(
+      query.by === 'name'
+        ? { by: 'name', name: query.name ?? '' }
+        : {
+            by: 'model',
+            brand: query.brand ?? '',
+            model: query.model ?? '',
+          },
+    );
   }
 
   @Get(':id')
@@ -113,6 +152,24 @@ export class AdminVehicleModelsController {
   ): Promise<AdminVehicleModelResponseDto> {
     const vehicleModel = await this.vehicleModelsService.create(dto);
     return new AdminVehicleModelResponseDto(vehicleModel);
+  }
+
+  // Declared before ':id' so PATCH /bulk-image is not read as a model id.
+  @Patch('bulk-image')
+  @ApiOperation({ summary: 'Set the same image on several vehicle models' })
+  @ApiOkResponse({ type: AdminBulkUpdateVehicleImageResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
+  @ApiForbiddenResponse({ description: 'Admin access required' })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
+  @ApiNotFoundResponse({ description: 'One or more vehicle models not found' })
+  async bulkUpdateImage(
+    @Body() dto: AdminBulkUpdateVehicleImageDto,
+  ): Promise<AdminBulkUpdateVehicleImageResponseDto> {
+    const updated = await this.vehicleModelsService.bulkSetImage(
+      dto.ids,
+      dto.imageUrl,
+    );
+    return { updated };
   }
 
   @Patch(':id')

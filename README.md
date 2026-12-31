@@ -78,6 +78,8 @@ This API never calls an AI vendor directly - lookups and translations are delega
 | `AI_PROVIDER`      | `stub` (canned responses, default outside production) or `http` (calls the sidecar) |
 | `AI_API_URL`       | Sidecar lookup endpoint, e.g. `http://localhost:8000/lookup`                        |
 | `AI_TRANSLATE_URL` | Sidecar translate endpoint, e.g. `http://localhost:8000/translate`                  |
+| `AI_MAINTENANCE_URL` | Sidecar maintenance explanation endpoint, e.g. `http://localhost:8000/maintenance/explain` (optional; the explanations endpoint returns 503 when unset) |
+| `AI_MAINTENANCE_TRANSLATE_URL` | Sidecar maintenance translation endpoint, e.g. `http://localhost:8000/maintenance/translate` (optional; when unset, explanations are generated again for each language instead of translated) |
 | `AI_API_KEY`       | Optional bearer token sent to the sidecar                                           |
 
 **In production (`NODE_ENV=production`), `AI_PROVIDER` must be `http`** - the app refuses to boot with the stub provider outside local/test environments, so lookups can never silently return fake AI content in prod. See `src/ai/ai-lookup-provider.factory.ts` and `src/ai/ai-translate-provider.factory.ts`.

@@ -6,13 +6,17 @@ import { LookupLocale } from '../common/enums/lookup-locale.enum';
 import { KnownIssue } from '../known-issues/entities/known-issue.entity';
 import { KnownIssuesService } from '../known-issues/known-issues.service';
 import { VehicleModel } from '../vehicle-models/entities/vehicle-model.entity';
+import { FuelType } from '../vehicle-models/enums/fuel-type.enum';
 import { VehicleModelsService } from '../vehicle-models/vehicle-models.service';
 import { AdminVehicleModelsController } from './admin-vehicle-models.controller';
+import { AdminVehicleModelSort } from './dto/list-vehicle-models-query.dto';
 
 describe('AdminVehicleModelsController', () => {
   let controller: AdminVehicleModelsController;
   let vehicleModelsService: {
     findPaginated: jest.Mock;
+    findIdsByMatch: jest.Mock;
+    bulkSetImage: jest.Mock;
     findById: jest.Mock;
     create: jest.Mock;
     update: jest.Mock;
@@ -28,6 +32,8 @@ describe('AdminVehicleModelsController', () => {
   beforeEach(async () => {
     vehicleModelsService = {
       findPaginated: jest.fn(),
+      findIdsByMatch: jest.fn(),
+      bulkSetImage: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -115,6 +121,101 @@ describe('AdminVehicleModelsController', () => {
         );
       },
     );
+  });
+
+  describe('findAll filters and sort', () => {
+    it('forwards name, engine, doors and fuel type filters', async () => {
+      vehicleModelsService.findPaginated.mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+
+      await controller.findAll({
+        name: 'Polo 6N1',
+        engine: '1.0',
+        doors: 3,
+        fuelType: FuelType.DIESEL,
+      });
+
+      expect(vehicleModelsService.findPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Polo 6N1',
+          engine: '1.0',
+          doors: 3,
+          fuelType: FuelType.DIESEL,
+        }),
+      );
+    });
+
+    it.each([
+      [AdminVehicleModelSort.NEWEST, 'newest'],
+      [AdminVehicleModelSort.OLDEST, 'oldest'],
+    ] as const)('maps sort=%s to %s', async (sort, expected) => {
+      vehicleModelsService.findPaginated.mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+
+      await controller.findAll({ sort });
+
+      expect(vehicleModelsService.findPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({ sort: expected }),
+      );
+    });
+  });
+
+  describe('findMatchIds', () => {
+    it('matches by name and returns the service ids', async () => {
+      vehicleModelsService.findIdsByMatch.mockResolvedValue(['vm-1', 'vm-2']);
+
+      const ids = await controller.findMatchIds({
+        by: 'name',
+        name: 'Polo 6N1',
+      });
+
+      expect(vehicleModelsService.findIdsByMatch).toHaveBeenCalledWith({
+        by: 'name',
+        name: 'Polo 6N1',
+      });
+      expect(ids).toEqual(['vm-1', 'vm-2']);
+    });
+
+    it('matches by brand and model', async () => {
+      vehicleModelsService.findIdsByMatch.mockResolvedValue([]);
+
+      await controller.findMatchIds({
+        by: 'model',
+        brand: 'Volkswagen',
+        model: 'Polo',
+      });
+
+      expect(vehicleModelsService.findIdsByMatch).toHaveBeenCalledWith({
+        by: 'model',
+        brand: 'Volkswagen',
+        model: 'Polo',
+      });
+    });
+  });
+
+  describe('bulkUpdateImage', () => {
+    it('applies the image and returns the number of updated models', async () => {
+      vehicleModelsService.bulkSetImage.mockResolvedValue(2);
+      const dto = {
+        ids: [
+          'b3a5c1d2-4e6f-4a8b-9c0d-1e2f3a4b5c6d',
+          'c3a5c1d2-4e6f-4a8b-9c0d-1e2f3a4b5c6d',
+        ],
+        imageUrl: 'https://cdn.example.com/vehicle-images/polo.jpg',
+      };
+
+      const result = await controller.bulkUpdateImage(dto);
+
+      expect(vehicleModelsService.bulkSetImage).toHaveBeenCalledWith(
+        dto.ids,
+        dto.imageUrl,
+      );
+      expect(result).toEqual({ updated: 2 });
+    });
   });
 
   describe('findOne', () => {

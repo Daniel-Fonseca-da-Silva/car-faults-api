@@ -53,6 +53,23 @@ describe('lookup response DTOs', () => {
     updatedAt: new Date('2026-01-01'),
   } as unknown as VehicleModel;
 
+  describe('KnownIssueResponseDto', () => {
+    it('exposes aiGeneratedAt so clients can label AI-generated issues', () => {
+      expect(new KnownIssueResponseDto(knownIssue).aiGeneratedAt).toEqual(
+        new Date('2026-01-01'),
+      );
+    });
+
+    it('keeps aiGeneratedAt null for catalogue issues', () => {
+      const dto = new KnownIssueResponseDto({
+        ...knownIssue,
+        aiGeneratedAt: null,
+      });
+
+      expect(dto.aiGeneratedAt).toBeNull();
+    });
+  });
+
   describe('FixResponseDto', () => {
     it('maps the fix fields', () => {
       const dto = new FixResponseDto(fix);

@@ -8,6 +8,7 @@ import { DatabaseModule } from './database/database.module';
 import { FixesModule } from './fixes/fixes.module';
 import { KnownIssuesModule } from './known-issues/known-issues.module';
 import { LookupsModule } from './lookups/lookups.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PlatformModule } from './platform/platform.module';
 import { REDIS_CLIENT } from './redis/redis.constants';
 import { RedisModule } from './redis/redis.module';
@@ -55,6 +56,9 @@ class LookupsModuleStub {}
 
 @Module({})
 class UserVehiclesModuleStub {}
+
+@Module({})
+class MaintenanceModuleStub {}
 
 @Module({})
 class ReviewsModuleStub {}
@@ -123,6 +127,8 @@ describe('AppModule', () => {
       .useModule(LookupsModuleStub)
       .overrideModule(UserVehiclesModule)
       .useModule(UserVehiclesModuleStub)
+      .overrideModule(MaintenanceModule)
+      .useModule(MaintenanceModuleStub)
       .overrideModule(ReviewsModule)
       .useModule(ReviewsModuleStub)
       .overrideModule(CommentsModule)
